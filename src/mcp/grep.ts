@@ -4,7 +4,7 @@ import {
 import { clearFileCache, extractPDF, getCachePath } from "./files";
 import type { ScanHit, ScanRequest, ScanResponse, ScanSource } from "./protocol";
 import { findItemIDs, hasScope } from "./scope";
-import { cell, compilePattern, type Passage } from "./text";
+import { cell, compilePattern, type Passage, storedFileName } from "./text";
 
 declare const ChromeWorker: new (url: string) => any;
 
@@ -128,9 +128,9 @@ async function getEntries(sources: string[], scope: Set<number> | null): Promise
 			const isPDF = type === "application/pdf";
 			const isPlain = !isPDF && type !== "application/epub+zip" && type !== "text/html";
 			// Zotero indexes plain text from the file itself
-			const file = isPlain && path?.startsWith("storage:")
-				? getCachePath(key).replace(/\.zotero-ft-cache$/, path.slice("storage:".length))
-				: getCachePath(key);
+			const fileName = isPlain ? storedFileName(path) : null;
+			const cachePath = getCachePath(key);
+			const file = fileName ? PathUtils.join(PathUtils.parent(cachePath)!, fileName) : cachePath;
 			entries.push({
 				itemID, key, added,
 				pdfID: isPDF ? id : undefined,

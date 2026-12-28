@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
-	cell, compilePattern, findPassages, htmlToText, makeDoc, pageAt, parsePages, splitPages, tidyForReading,
+	cell, compilePattern, findPassages, htmlToText, isNetworkPath, makeDoc, pageAt, parsePages, splitPages,
+	storedFileName, tidyForReading,
 } from "../src/mcp/text";
 
 const options = { context: 20, within: 50, maxPassages: 3 };
@@ -74,4 +75,19 @@ test("keeps TSV cells on one line", () => {
 	expect(cell("a\tb\nc")).toBe("a b c");
 	expect(cell("<i>In vivo</i> T<sub>2</sub> < 3")).toBe("In vivo T2 < 3");
 	expect(cell("abcdef", 4)).toBe("abc…");
+});
+
+test("accepts only stored names inside the attachment's folder", () => {
+	expect(storedFileName("storage:a $& b.txt")).toBe("a $& b.txt");
+	for (const path of ["storage:../x.txt", "storage:..\\x.txt", "storage:..", "storage:", "/etc/hosts", null]) {
+		expect(storedFileName(path)).toBeNull();
+	}
+});
+
+test("recognizes network paths", () => {
+	for (const path of ["\\\\server\\share\\a.pdf", "//server/share/a.pdf", "\\\\?\\C:\\a.pdf"]) {
+		expect(isNetworkPath(path)).toBe(true);
+	}
+	expect(isNetworkPath("C:\\a.pdf")).toBe(false);
+	expect(isNetworkPath("/Users/a/b.pdf")).toBe(false);
 });

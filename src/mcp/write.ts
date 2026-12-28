@@ -3,7 +3,7 @@ import {
 	type Args, TIMED_OUT, ToolError, Z, getCollection, getCreator, getItem, getYear, libraryID, query, stringList,
 	withTimeout,
 } from "./common";
-import { cell, htmlToText } from "./text";
+import { cell, htmlToText, isNetworkPath } from "./text";
 
 const LOOKUP_MS = 45 * 1000;
 const MAX_IDENTIFIERS = 10;
@@ -194,6 +194,10 @@ async function addIdentifiers(inputs: string[], collection: any): Promise<string
 async function checkPDF(path: string): Promise<void> {
 	if (!PathUtils.isAbsolute(path)) {
 		throw new ToolError(`pdf must be an absolute path, not ${path}`);
+	}
+	// Windows would send the user's credentials to the server just by opening one
+	if (isNetworkPath(path)) {
+		throw new ToolError("pdf can't be a network path");
 	}
 	let header: Uint8Array;
 	try {

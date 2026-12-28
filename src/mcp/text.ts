@@ -257,3 +257,14 @@ export function cell(value: unknown, maxLength = 1500): string {
 		.trim();
 	return text.length > maxLength ? text.slice(0, maxLength - 1) + "…" : text;
 }
+
+/** Name of a file in Zotero's storage from its "storage:" path. Null if it would lead out of its folder. */
+export function storedFileName(path: string | null): string | null {
+	const name = path?.match(/^storage:([^/\\]+)$/)?.[1];
+	return !name || name === "." || name === ".." ? null : name;
+}
+
+/** Whether a path is a Windows network or device path, such as \\server\share */
+export function isNetworkPath(path: string): boolean {
+	return /^[\\/]{2}/.test(path);
+}
