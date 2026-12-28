@@ -1,14 +1,19 @@
+import { startServer, stopServer } from "./mcp/server";
+
 // APP_SHUTDOWN is a Zotero bootstrap constant not in zotero-types
 declare const APP_SHUTDOWN: number;
 
 let AttachEndpoint: any;
 let WriteEndpoint: any;
 let VersionEndpoint: any;
+let chromeHandle: { destruct(): void } | null = null;
 
 const PLUGIN_VERSION = "0.2.1";
 const FULLTEXT_ATTACH_PATH = "/attach";
 const LOCAL_WRITE_PATH = "/write";
 const VERSION_PATH = "/version";
+const MCP_PATH = "/zotero-write-api/mcp";
+const CHROME_NAME = "zotero-write-api";
 const ADDON_ID = "zotero-write-api@akchan.acts";
 const HOMEPAGE_URL = "https://github.com/akchan/zotero_write_api_plugin";
 const UPDATE_URL = "https://raw.githubusercontent.com/akchan/zotero_write_api_plugin/main/updates.json";
@@ -123,6 +128,7 @@ function pluginVersionPayload(): JsonPayload {
 			attach: FULLTEXT_ATTACH_PATH,
 			write: LOCAL_WRITE_PATH,
 			version: VERSION_PATH,
+			mcp: MCP_PATH,
 		},
 		compatibility: {
 			strict_min_version: STRICT_MIN_VERSION,
@@ -547,14 +553,12 @@ async function runWrite(data: RequestData): Promise<JsonPayload> {
 	}
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function install(): void {
 	log("Installed " + PLUGIN_VERSION);
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 async function startup({ id, version, rootURI }: { id: string; version: string; rootURI: string }): Promise<void> {
-	void id; void version; void rootURI;
+	void id; void version;
 	log("Starting " + PLUGIN_VERSION);
 
 	AttachEndpoint = function() {};
@@ -631,19 +635,33 @@ async function startup({ id, version, rootURI }: { id: string; version: string; 
 	log("Registered " + FULLTEXT_ATTACH_PATH + " endpoint");
 	log("Registered " + LOCAL_WRITE_PATH + " endpoint");
 	log("Registered " + VERSION_PATH + " endpoint");
+
+	// Workers can't be loaded from the jar: URLs of plugins, only from chrome: URLs
+	const addonManager = (Cc as any)["@mozilla.org/addons/addon-manager-startup;1"]
+		.getService((Ci as any).amIAddonManagerStartup);
+	chromeHandle = addonManager.registerChrome(
+		Services.io.newURI(rootURI + "manifest.json"),
+		[["content", CHROME_NAME, "./"]]
+	);
+	if (startServer({
+		path: MCP_PATH,
+		version: PLUGIN_VERSION,
+		workerURL: `chrome://${CHROME_NAME}/content/grep-worker.js`,
+		log,
+		verifyRequest: verifyLocalRequest,
+	})) {
+		log("Registered " + MCP_PATH + " endpoint");
+	}
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function onMainWindowLoad({ window: _window }: { window: Window }): void {
 	// No window modifications needed
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function onMainWindowUnload({ window: _window }: { window: Window }): void {
 	// No window modifications needed
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function shutdown({ id, version, rootURI }: { id: string; version: string; rootURI: string }, reason: number): void {
 	void id; void version; void rootURI;
 	if (reason === APP_SHUTDOWN) return;
@@ -651,6 +669,9 @@ function shutdown({ id, version, rootURI }: { id: string; version: string; rootU
 	delete Zotero.Server.Endpoints[FULLTEXT_ATTACH_PATH];
 	delete Zotero.Server.Endpoints[LOCAL_WRITE_PATH];
 	delete Zotero.Server.Endpoints[VERSION_PATH];
+	stopServer(MCP_PATH);
+	chromeHandle?.destruct();
+	chromeHandle = null;
 	AttachEndpoint = undefined;
 	WriteEndpoint = undefined;
 	VersionEndpoint = undefined;
@@ -659,7 +680,10 @@ function shutdown({ id, version, rootURI }: { id: string; version: string; rootU
 	log("Unregistered " + VERSION_PATH + " endpoint");
 }
 
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
 function uninstall(): void {
 	log("Uninstalled " + PLUGIN_VERSION);
 }
+
+// Zotero calls these by name. They stay top-level functions in the bundle, but as this file is a
+// module, nothing in it uses them.
+void [install, startup, onMainWindowLoad, onMainWindowUnload, shutdown, uninstall];

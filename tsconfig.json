@@ -7,5 +7,5 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true
   },
-  "include": ["src/bootstrap.ts"]
+  "include": ["src"]
 }

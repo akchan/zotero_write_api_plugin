@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parent
 SRC = ROOT / "src"
 DIST = ROOT / "dist"
 BOOTSTRAP_PATH = DIST / "bootstrap.js"
+WORKER_PATH = DIST / "grep-worker.js"
 MANIFEST_PATH = DIST / "manifest.json"
 ICONS_DIR = SRC / "icons"
 UPDATES_PATH = ROOT / "updates.json"
@@ -42,6 +43,7 @@ TESTED_ZOTERO_VERSION = cfg["zotero"]["tested_version"]
 ATTACH_PATH = cfg["endpoints"]["attach"]
 WRITE_PATH = cfg["endpoints"]["write"]
 VERSION_PATH = cfg["endpoints"]["version"]
+MCP_PATH = cfg["endpoints"]["mcp"]
 
 UPDATE_MANIFEST_URL = (
     f"https://raw.githubusercontent.com/{REPO_OWNER}/{REPO_NAME}/{REPO_BRANCH}/updates.json"
@@ -54,6 +56,7 @@ BOOTSTRAP_VAR_PATTERNS = {
     "FULLTEXT_ATTACH_PATH": re.compile(r"(?:var|const|let) FULLTEXT_ATTACH_PATH = .*?;"),
     "LOCAL_WRITE_PATH": re.compile(r"(?:var|const|let) LOCAL_WRITE_PATH = .*?;"),
     "VERSION_PATH": re.compile(r"(?:var|const|let) VERSION_PATH = .*?;"),
+    "MCP_PATH": re.compile(r"(?:var|const|let) MCP_PATH = .*?;"),
     "ADDON_ID": re.compile(r"(?:var|const|let) ADDON_ID = .*?;"),
     "HOMEPAGE_URL": re.compile(r"(?:var|const|let) HOMEPAGE_URL = .*?;"),
     "UPDATE_URL": re.compile(r"(?:var|const|let) UPDATE_URL = .*?;"),
@@ -66,6 +69,7 @@ BOOTSTRAP_VAR_VALUES = {
     "FULLTEXT_ATTACH_PATH": ATTACH_PATH,
     "LOCAL_WRITE_PATH": WRITE_PATH,
     "VERSION_PATH": VERSION_PATH,
+    "MCP_PATH": MCP_PATH,
     "ADDON_ID": ADDON_ID,
     "HOMEPAGE_URL": REPO_URL,
     "UPDATE_URL": UPDATE_MANIFEST_URL,
@@ -127,6 +131,7 @@ def build_xpi() -> Path:
     with zipfile.ZipFile(xpi_path, "w", zipfile.ZIP_DEFLATED) as xpi:
         xpi.writestr(_zip_entry("manifest.json"), MANIFEST_PATH.read_bytes())
         xpi.writestr(_zip_entry("bootstrap.js"), BOOTSTRAP_PATH.read_bytes())
+        xpi.writestr(_zip_entry("grep-worker.js"), WORKER_PATH.read_bytes())
         if ICONS_DIR.is_dir():
             for icon in sorted(ICONS_DIR.iterdir()):
                 if icon.is_file():
